@@ -1,0 +1,247 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Addie Chore Chart</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #f8ddea;
+    -webkit-user-select: none;
+    user-select: none;
+    font-family: Arial, sans-serif;
+  }
+
+  #chart {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 1650px;
+    height: 928px;
+    margin-left: -825px;
+    margin-top: -464px;
+    transform-origin: center center;
+    -webkit-transform-origin: center center;
+    background: url("addie-chore-chart.png") no-repeat center center;
+    background-size: 1650px 928px;
+  }
+
+  .check {
+    position: absolute;
+    width: 72px;
+    height: 72px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: rgba(0,0,0,0);
+  }
+
+  /* Big invisible tap zones centered over Canva's boxes */
+  #c1 { left: 247px; top: 676px; }
+  #c2 { left: 608px; top: 676px; }
+  #c3 { left: 969px; top: 676px; }
+  #c4 { left: 1330px; top: 676px; }
+
+  .tick {
+    display: none;
+    position: absolute;
+    left: 9px;
+    top: -3px;
+    width: 45px;
+    height: 27px;
+    border-left: 9px solid #c80b72;
+    border-bottom: 9px solid #c80b72;
+    -webkit-transform: rotate(-45deg);
+    transform: rotate(-45deg);
+  }
+
+  .done .tick { display: block; }
+
+  #total {
+    position: absolute;
+    left: 1047px;
+    top: 837px;
+    width: 130px;
+    text-align: left;
+    font-size: 31px;
+    line-height: 42px;
+    font-weight: normal;
+    letter-spacing: 2px;
+    color: #c80b72;
+    background: #f8ddea;
+  }
+
+  .spark {
+    position: absolute;
+    pointer-events: none;
+    z-index: 50;
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+    color: #e93593;
+    text-shadow: 0 0 5px #fff;
+    -webkit-animation: pop 850ms ease-out forwards;
+    animation: pop 850ms ease-out forwards;
+  }
+
+  @-webkit-keyframes pop {
+    0%   { opacity: 1; -webkit-transform: translate(0,0) scale(.6) rotate(0deg); }
+    100% { opacity: 0; -webkit-transform: translate(var(--x),var(--y)) scale(1.35) rotate(180deg); }
+  }
+  @keyframes pop {
+    0%   { opacity: 1; transform: translate(0,0) scale(.6) rotate(0deg); }
+    100% { opacity: 0; transform: translate(var(--x),var(--y)) scale(1.35) rotate(180deg); }
+  }
+
+  /* iOS 9 fallback: JS animates sparkles if CSS custom properties aren't supported */
+</style>
+</head>
+<body>
+<div id="chart">
+  <button class="check" id="c1" aria-label="Put away all balls"><span class="tick"></span></button>
+  <button class="check" id="c2" aria-label="Wipe down little table"><span class="tick"></span></button>
+  <button class="check" id="c3" aria-label="Put dirty clothes in basket"><span class="tick"></span></button>
+  <button class="check" id="c4" aria-label="Clean up bathroom floor"><span class="tick"></span></button>
+  <div id="total">$0.00</div>
+</div>
+
+<script>
+(function () {
+  var chart = document.getElementById("chart");
+  var ids = ["c1","c2","c3","c4"];
+  var VALUE = 0.50;
+  var STORE = "addieChoresV1";
+
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+  }
+
+  function load() {
+    var data = {date: todayKey(), checks:[false,false,false,false]};
+    try {
+      var saved = localStorage.getItem(STORE);
+      if (saved) {
+        var parsed = JSON.parse(saved);
+        if (parsed.date === todayKey() && parsed.checks && parsed.checks.length === 4) {
+          data = parsed;
+        } else {
+          localStorage.setItem(STORE, JSON.stringify(data));
+        }
+      }
+    } catch(e) {}
+    return data;
+  }
+
+  var state = load();
+
+  function save() {
+    state.date = todayKey();
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch(e) {}
+  }
+
+  function resetIfNewDay() {
+    if (state.date !== todayKey()) {
+      state = {date: todayKey(), checks:[false,false,false,false]};
+      save();
+      render();
+    }
+  }
+
+  function render() {
+    var count = 0;
+    for (var i=0; i<ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (state.checks[i]) {
+        el.className = "check done";
+        count++;
+      } else {
+        el.className = "check";
+      }
+    }
+    document.getElementById("total").innerHTML = "$" + (count * VALUE).toFixed(2);
+  }
+
+  function burst(button) {
+    var symbols = ["★","✦","✧","•","♥"];
+    var cx = button.offsetLeft + button.offsetWidth/2;
+    var cy = button.offsetTop + button.offsetHeight/2;
+
+    for (var i=0; i<16; i++) {
+      (function(i) {
+        var s = document.createElement("span");
+        s.className = "spark";
+        s.innerHTML = symbols[i % symbols.length];
+        s.style.left = cx + "px";
+        s.style.top = cy + "px";
+        s.style.fontSize = (15 + Math.floor(Math.random()*18)) + "px";
+        chart.appendChild(s);
+
+        var angle = (Math.PI * 2 * i / 16) + (Math.random() * .35);
+        var dist = 65 + Math.random()*75;
+        var dx = Math.cos(angle) * dist;
+        var dy = Math.sin(angle) * dist;
+
+        // Old Safari-friendly animation.
+        var start = +new Date();
+        var duration = 800;
+        function frame() {
+          var p = ((+new Date()) - start) / duration;
+          if (p > 1) p = 1;
+          var ease = 1 - Math.pow(1-p, 3);
+          s.style.marginLeft = (dx * ease) + "px";
+          s.style.marginTop = (dy * ease) + "px";
+          s.style.opacity = (1-p);
+          s.style.webkitTransform = "scale(" + (.65 + ease*.7) + ") rotate(" + (ease*160) + "deg)";
+          s.style.transform = s.style.webkitTransform;
+          if (p < 1) {
+            (window.requestAnimationFrame || function(fn){setTimeout(fn,16);})(frame);
+          } else if (s.parentNode) {
+            s.parentNode.removeChild(s);
+          }
+        }
+        frame();
+      })(i);
+    }
+  }
+
+  function bind(index) {
+    var el = document.getElementById(ids[index]);
+    el.onclick = function() {
+      resetIfNewDay();
+      state.checks[index] = !state.checks[index];
+      if (state.checks[index]) burst(el);
+      save();
+      render();
+      return false;
+    };
+  }
+
+  for (var i=0; i<ids.length; i++) bind(i);
+
+  function fit() {
+    var sx = window.innerWidth / 1650;
+    var sy = window.innerHeight / 928;
+    var scale = Math.min(sx, sy);
+    chart.style.webkitTransform = "scale(" + scale + ")";
+    chart.style.transform = "scale(" + scale + ")";
+  }
+
+  window.onresize = fit;
+  window.onorientationchange = function(){ setTimeout(fit, 200); };
+  fit();
+  render();
+
+  // If it stays open overnight, reset shortly after the date changes.
+  setInterval(resetIfNewDay, 60000);
+})();
+</script>
+</body>
+</html>
